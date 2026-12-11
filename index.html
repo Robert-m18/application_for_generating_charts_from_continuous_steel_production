@@ -1,11 +1,120 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
-</head>
-<body>
-    <h1>Hello Team !!!!</h1>
-</body>
+<html>
+    <head>
+        <meta http-equiv="Content-Type" content="text/html;charset=UTF-8">
+    </head>
+    <style>
+        *{
+            font-family: 'Courier New', Courier, monospace;
+        }
+        main{
+            width: 70%;
+            display: block;
+            float: left;
+        }
+        aside{
+            width: 30%;
+            display: block;
+            float: left;
+        }
+        div{
+            overflow: auto;
+        }
+    </style>
+    <body>
+        <main>
+            <h1>Line graph</h1>
+            <canvas></canvas>
+        </main>
+        <aside>
+            <h2>Setting</h2>
+            <input type="file" name="CSV_file" id="CSV_file" accept=".csv"><br>
+            
+        </aside>
+        <script src="https://unpkg.com/papaparse@5.4.1/papaparse.min.js"></script>
+        <script src="https://unpkg.com/chart.js@4.4.7/dist/chart.umd.js"></script>
+        <script>
+            const CSV_FILE = document.getElementById("CSV_file");
+            const GRAPH_BLOCK=document.getElementsByTagName("canvas")[0];
+
+            //const DOWN_BUT = document.getElementById("CSV_file");
+            CSV_FILE.addEventListener('change', _CSV_file_to_json);
+            function _CSV_file_to_json(cvsFile){
+                const FILE=cvsFile.target.files[0];
+                if(!FILE) return;
+
+                Papa.parse(FILE,{
+                    header: true,
+                    skipEmptyLines: true,
+                    dynamicTyping: true,
+                    encoding: 'windows-1250',
+
+                    complete: (results)=>{
+                        console.log(results.data);
+                        
+                        _json_sorting(results.data);
+                    }
+                });
+            }
+            function _json_sorting(file){
+                console.table(Object.entries(file[0]));
+                let dateAndTime=file.map(row=> Object.values(row)[1]);
+                let table1=file.map(row=> Number(String(Object.values(row)[2]).replace(',','.')));
+                let table2=file.map(row=> Number(String(Object.values(row)[3]).replace(',','.')));
+                let table3=file.map(row=> Number(String(Object.values(row)[4]).replace(',','.')));
+                let table4=file.map(row=> Number(String(Object.values(row)[5]).replace(',','.')));
+                _graph_generator(dateAndTime,table1,table2,table3,table4);
+
+
+            }
+
+            function _graph_generator(dateAndTime,table1,table2,table3,table4){
+                console.log(table1);
+
+                const POMIN_PUNKTOW=20;
+
+                new Chart(GRAPH_BLOCK, {
+                    type: 'line',
+                    data: {
+                    labels:dateAndTime.slice(POMIN_PUNKTOW),
+                    datasets:[
+                        {
+                            label: 'czujnik 1',
+                            data: table1.slice(POMIN_PUNKTOW),
+                            borderColor: 'red',
+                            pointRadius: 0,
+                            responsive: true
+                        },
+                        {
+                            label: 'czujnik 2',
+                            data: table2.slice(POMIN_PUNKTOW),
+                            borderColor: 'blue',
+                            pointRadius: 0,
+                            responsive: true
+                        },
+                        {
+                            label: 'czujnik 3',
+                            data: table3.slice(POMIN_PUNKTOW),
+                            borderColor: 'green',
+                            pointRadius: 0,
+                            responsive: true
+                        },
+                        {
+                            label: 'czujnik 4',
+                            data: table4.slice(POMIN_PUNKTOW),
+                            borderColor: 'yelow',
+                            pointRadius: 0,
+                            responsive: true
+                        }
+
+
+                    ]
+                    }
+                })
+
+            }
+
+
+        </script>
+    </body>
 </html>
