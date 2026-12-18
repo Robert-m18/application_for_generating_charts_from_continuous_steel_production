@@ -17,9 +17,110 @@
             display: block;
             float: left;
         }
-        div{
-            overflow: auto;
+        /* The switch - the box around the slider */
+        .switch {
+        position: relative;
+        display: inline-block;
+        width: 60px;
+        height: 34px;
         }
+
+        /* Hide default HTML checkbox */
+        .switch input {
+        opacity: 0;
+        width: 0;
+        height: 0;
+        }
+
+        /* The slider */
+        .slider {
+        position: absolute;
+        cursor: pointer;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background-color: #ccc;
+        -webkit-transition: .4s;
+        transition: .4s;
+        }
+
+        .slider:before {
+        position: absolute;
+        content: "";
+        height: 26px;
+        width: 26px;
+        left: 4px;
+        bottom: 4px;
+        background-color: white;
+        -webkit-transition: .4s;
+        transition: .4s;
+        }
+
+        input:checked + .slider {
+        background-color: #ccc;
+        }
+
+        input:focus + .slider {
+        box-shadow: 0 0 1px #ccc;
+        }
+
+        input:checked + .slider:before {
+        -webkit-transform: translateX(26px);
+        -ms-transform: translateX(26px);
+        transform: translateX(26px);
+        }
+
+        /* Rounded sliders */
+        .slider.round {
+        border-radius: 34px;
+        }
+
+        .slider.round:before {
+        border-radius: 50%;
+        }
+        .char-label{
+            color: #999;
+            cursor: pointer;
+            transition: color 0.3;
+        }
+        .char-label.active{
+            color: #000;
+        }
+        .label,.borderLabel{
+            text-transform: uppercase;
+            font-weight: bold;
+        }
+        .drop-zone {
+        border: 2px dashed #888;
+        border-radius: 8px;
+        padding: 25px;
+        text-align: center;
+        cursor: pointer;
+        font-family: monospace; /* dopasowane do czcionki z Twojego ekranu */
+        transition: background-color 0.2s, border-color 0.2s;
+        max-width: 350px;
+        }
+
+        .drop-zone:hover,
+        .drop-zone.dragover {
+        background-color: rgba(185, 189, 192, 0.1);
+        border-color: #ccc;
+        }
+
+        .drop-zone span {
+        color: #5b5959;
+        text-decoration: none;
+        font-style: inherit;
+        }
+
+        .file-name {
+        font-size: 0.85em;
+        color: #555;
+        margin-top: 8px;
+        }
+
+
     </style>
     <body>
         <main>
@@ -28,19 +129,95 @@
         </main>
         <aside>
             <h2>Setting</h2>
-            <input type="file" name="CSV_file" id="CSV_file" accept=".csv"><br>
+            <div id="drop-zone" class="drop-zone">
+                <p><span>Kliknij, aby wybrać plik</span></p>
+                <p id="file-name" class="file-name">Nie wybrano pliku</p>
+                <input type="file" name="CSV_file" id="CSV_file" accept=".csv" hidden>
+            </div>
+            <br><br>
+            <!--<input type="range" id="front_crop" value="10" min="0" max="100">-->
+            <label class="switch">
+            <input type="checkbox" id="toggleSwitch">
+            <span class="slider round"></span>
+            </label><br>
+            <span id="label1" class="label char-label active">wykres podstawowy</span><br>
+            <span id="label2" class="label char-label">wykres bezwymiarowego stężenia</span><br>
+
+            <label class="switch">
+            <input type="checkbox" id="borderSwitch" disabled >
+            <span class="slider round"></span>
+            </label><br>
+            <span class="borderLabel char-label">granicy strefy przejściowej</span><br>
+            <input id="borderRangeTop" type="range" step="0.2" min="0" max="1" value="0.8" disabled>
+            <span class="borderLabel char-label">granica górna</span><br>
+            <input id="borderRangeBottom" type="range" step="0.2" min="0" max="1" value="0.2" disabled>
+            <span class="borderLabel char-label">granica dolna</span>
             
         </aside>
         <script src="https://unpkg.com/papaparse@5.4.1/papaparse.min.js"></script>
         <script src="https://unpkg.com/chart.js@4.4.7/dist/chart.umd.js"></script>
         <script>
-            const CSV_FILE = document.getElementById("CSV_file");
-            const GRAPH_BLOCK=document.getElementsByTagName("canvas")[0];
+            const DROP_ZONE = document.getElementById("drop-zone");
+            const FILE_NAME_DISPLAY = document.getElementById("file-name");
 
+            const FILE_INPUT = document.getElementById("CSV_file");
+
+            const GRAPH_BLOCK=document.getElementsByTagName("canvas")[0];
+            const FRONT_CROP=document.getElementById("front_crop")
             //const DOWN_BUT = document.getElementById("CSV_file");
-            CSV_FILE.addEventListener('change', _CSV_file_to_json);
-            function _CSV_file_to_json(cvsFile){
-                const FILE=cvsFile.target.files[0];
+            const LABEL_1 = document.getElementById("label1");
+            const LABEL_2 = document.getElementById("label2");
+            const TOGGLE = document.getElementById("toggleSwitch");
+
+            const BORDER_SWITCH = document.getElementById("borderSwitch");
+            const BORDER_RANGE_TOP = document.getElementById("borderRangeTop");
+            const BORDER_RANGE_BOTTOM = document.getElementById("borderRangeBottom");
+            const BORDER_LABEL = document.querySelectorAll(".borderLabel");
+
+            let fCrop =0;
+            let myChart=null;
+            let savedData=null;
+
+            let isNondime =false;
+
+            let line1=null;
+            let line2=null;
+            //================================================
+            // FILE INPUT BLOCK
+            //================================================
+            DROP_ZONE.addEventListener('click', ()=> FILE_INPUT.click());
+            FILE_INPUT.addEventListener('change', ()=>{
+                if(FILE_INPUT.files.length > 0){
+                    _update_file_name(FILE_INPUT.files[0].name);
+                }
+                _CSV_file_to_json(FILE_INPUT.files[0])
+            });
+
+
+            function _update_file_name(name){
+                FILE_NAME_DISPLAY.innerHTML = `Wybrany plik: ${name}`
+            }
+
+            //================================================
+
+            
+
+            /*FRONT_CROP.addEventListener('input',()=>{
+                    fCrop = (FRONT_CROP.value) || 0;
+
+                    if(savedData){
+                        _graph_generator(
+                            savedData.dateAndTime,
+                            savedData.table1,
+                            savedData.table2,
+                            savedData.table3,
+                            savedData.table4);
+
+                    }   
+                });*/
+
+            function _CSV_file_to_json(FILE){
+                //const FILE = cvsFile.target.files[0];
                 if(!FILE) return;
 
                 Papa.parse(FILE,{
@@ -56,64 +233,207 @@
                     }
                 });
             }
+
             function _json_sorting(file){
                 console.table(Object.entries(file[0]));
-                let dateAndTime=file.map(row=> Object.values(row)[1]);
+                //let dateAndTime=file.map(row=> Object.values(row)[1]);
+
+                let dateAndTime =[];
+                for (let i = 0; i < file.length; i++){
+                    let time = Number(( i * 0.3).toFixed(1));
+                    dateAndTime.push(time);
+                    
+                }
+                
                 let table1=file.map(row=> Number(String(Object.values(row)[2]).replace(',','.')));
                 let table2=file.map(row=> Number(String(Object.values(row)[3]).replace(',','.')));
                 let table3=file.map(row=> Number(String(Object.values(row)[4]).replace(',','.')));
                 let table4=file.map(row=> Number(String(Object.values(row)[5]).replace(',','.')));
-                _graph_generator(dateAndTime,table1,table2,table3,table4);
+                let table5=file.map(row=> Number(String(Object.values(row)[6]).replace(',','.')));
+                let table6=file.map(row=> Number(String(Object.values(row)[7]).replace(',','.')));
 
-
+                savedData = {
+                    dateAndTime,
+                    raw:{table1, table2, table3, table4, table5, table6},
+                    nondime:{
+                        table1:_graph_array_transformer(table1),
+                        table2:_graph_array_transformer(table2),
+                        table3:_graph_array_transformer(table3),
+                        table4:_graph_array_transformer(table4),
+                        table5:_graph_array_transformer(table5),
+                        table6:_graph_array_transformer(table6)
+                    }}
+                _update_chart_view();
             }
 
-            function _graph_generator(dateAndTime,table1,table2,table3,table4){
-                console.log(table1);
+            function _update_switch_view(){
+                const isSecond = TOGGLE.checked;
 
+                LABEL_1.classList.toggle('active',!isSecond);
+                LABEL_2.classList.toggle('active',isSecond);
+
+                BORDER_SWITCH.disabled = !TOGGLE.checked;
+
+                //changing graph view
+
+                isNondime = TOGGLE.checked;//true or false
+
+                if(!TOGGLE.checked){
+                    BORDER_SWITCH.checked = false;
+                    BORDER_SWITCH.dispatchEvent(new Event('change'))
+
+                };
+
+                _update_chart_view();
+            }  
+
+            function _update_chart_view(){
+                if (!savedData) return;
+
+                const currentData = isNondime ? savedData.nondime : savedData.raw;
+                
+                _graph_generator(
+                            savedData.dateAndTime,
+                            currentData.table1,
+                            currentData.table2,
+                            currentData.table3,
+                            currentData.table4,
+                            currentData.table5,
+                            currentData.table6)
+            }
+
+            TOGGLE.addEventListener('change',_update_switch_view);
+            
+            LABEL_1.addEventListener('click',()=>{
+                TOGGLE.checked=false;
+                _update_switch_view();})
+            LABEL_2.addEventListener('click',()=>{
+                TOGGLE.checked=true;
+                _update_switch_view();})
+        
+            function _graph_array_transformer(arrr){
+                const first= arrr[0];
+                const last = arrr[arrr.length - 1];
+                const diff = last - first;
+
+                return arrr.map(element => {
+                    if(diff === 0) return 0;
+                return (element - first) / diff;})
+            }
+
+
+
+/*                  time 0.3 s
+
+                    (Array[this] - Array[0])/(Array[last] - Array[0]) = result
+*/
+            
+
+            function _graph_generator(dateAndTime,table1,table2,table3,table4,table5,table6){
+
+                //let POMIN_PUNKTOW=fCrop;
                 const POMIN_PUNKTOW=20;
 
-                new Chart(GRAPH_BLOCK, {
+
+                if(myChart){
+                    myChart.destroy();
+                }
+
+                myChart = new Chart(GRAPH_BLOCK, {
                     type: 'line',
                     data: {
-                    labels:dateAndTime.slice(POMIN_PUNKTOW),
-                    datasets:[
-                        {
-                            label: 'czujnik 1',
-                            data: table1.slice(POMIN_PUNKTOW),
-                            borderColor: 'red',
-                            pointRadius: 0,
-                            responsive: true
-                        },
-                        {
-                            label: 'czujnik 2',
-                            data: table2.slice(POMIN_PUNKTOW),
-                            borderColor: 'blue',
-                            pointRadius: 0,
-                            responsive: true
-                        },
-                        {
-                            label: 'czujnik 3',
-                            data: table3.slice(POMIN_PUNKTOW),
-                            borderColor: 'green',
-                            pointRadius: 0,
-                            responsive: true
-                        },
-                        {
-                            label: 'czujnik 4',
-                            data: table4.slice(POMIN_PUNKTOW),
-                            borderColor: 'yelow',
-                            pointRadius: 0,
-                            responsive: true
-                        }
+                    labels:dateAndTime/*.slice(POMIN_PUNKTOW)*/,
+                    datasets: [
+                            {label: 'czujnik 1',data: table1.slice(POMIN_PUNKTOW),borderColor: '#0369A1',borderWidht:1.8,pointRadius: 0},
+                            {label: 'czujnik 2',data: table2.slice(POMIN_PUNKTOW),borderColor: '#C2410C',borderWidht:1.8,pointRadius: 0},
+                            {label: 'czujnik 3',data: table3.slice(POMIN_PUNKTOW),borderColor: '#047857',borderWidht:1.8,pointRadius: 0},
+                            {label: 'czujnik 4',data: table4.slice(POMIN_PUNKTOW),borderColor: '#86198F',borderWidht:1.8,pointRadius: 0},
+                            {label: 'czujnik 5',data: table5.slice(POMIN_PUNKTOW),borderColor: '#4338CA',borderWidht:1.8,pointRadius: 0,hidden:true},
+                            {label: 'czujnik 6',data: table6.slice(POMIN_PUNKTOW),borderColor: '#78350F',borderWidht:1.8,pointRadius: 0,hidden:true}
+                        ],
+                    },
+                        options: {
+                            animatiom:false,
+                            responsive: true,
+                            interaction:{
+                                mode: 'index',
+                                intersect: false},
+                            plugins: {
+                                 title: {
+                                    display: true,
+                                   text: isNondime ? 'Stężenie bezwymiarowe' :'Pomiar przewodności [µS/cm]'},
+                                tooltip:{
+                                    callbacks:{
+                                        title: function(context){
+                                            return context[0].label+' s'; 
+                                        }
+                                    }
+                                }
+                            },
+                            scales: {
+                                x: {
+                                    type:'linear',
+                                    title: { display: true, text: 'Czas pomiaru' },
+                                    ticks: {
+                                        stepSize: 10
+                                    }
+                                },
+                                y: {
+                                    title: { display: true, text: isNondime ? 'Stężenie bezwymiarowe' : 'Stężenie znacznika [µS/cm]' },
+                                    min: 0 
+                                }
+                            }
+                            } 
+                    })
+                }
+
+                BORDER_SWITCH.addEventListener('change',()=>{
+                    BORDER_RANGE_TOP.disabled = !BORDER_SWITCH.checked;
+                    BORDER_RANGE_BOTTOM.disabled = !BORDER_SWITCH.checked;
+
+                    BORDER_LABEL.forEach(element => {
+                        element.classList.toggle('active', BORDER_SWITCH.checked);
+                    });
+
+                    _transition_zone_borders_settings();
+                });
 
 
-                    ]
+                BORDER_RANGE_TOP.addEventListener('input', _transition_zone_borders_settings);
+                BORDER_RANGE_BOTTOM.addEventListener('input', _transition_zone_borders_settings);
+
+                function _transition_zone_borders_settings() {
+                    if (!myChart) return;
+
+                    const length = myChart.data.labels.length;
+                    const Y1_line = Number(BORDER_RANGE_TOP.value);
+                    const Y2_line = Number(BORDER_RANGE_BOTTOM.value);
+
+                    myChart.data.datasets = myChart.data.datasets.filter(
+                        ds => ds.label !== 'granica górna' && ds.label !== 'granica dolna'
+                    );
+
+                    if(BORDER_SWITCH.checked){
+                        myChart.data.datasets.push(
+                            {
+                                label:'granica górna',
+                                data: new Array(length).fill(Y1_line),
+                                borderColor:'#B91C1C',
+                                borderWidht:1,
+                                pointRadius:0
+                            },
+                            {
+                                label:'granica dolna',
+                                data: new Array(length).fill(Y2_line),
+                                borderColor:'#B91C1C',
+                                borderWidht:0.4,
+                                pointRadius:0
+                            }
+                        )
                     }
-                })
 
-            }
-
+                    myChart.update();
+                }
 
         </script>
     </body>
